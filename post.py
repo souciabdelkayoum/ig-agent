@@ -17,7 +17,7 @@ BRAND = os.environ.get("BRAND") or (
     "Instagram account the_oasis_specialist.dubai: Abdul, Dubai real estate agent "
     "specialising in The Oasis by Emaar (ultra-luxury villas and mansions). Audience: "
     "entrepreneurs, CFOs, investors and decision makers. Tone: direct, expert, premium, "
-    "no hype. Call to action: DM or WhatsApp +971 58 523 8800."
+    "no hype. Call to action: DM or WhatsApp +971 52 870 0912."
 )
 RULES = (
     "Rules: strong hook in the first line; 80-150 words; short paragraphs; end with a clear "
