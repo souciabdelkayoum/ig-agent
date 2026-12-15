@@ -14,8 +14,8 @@ jobs:
   post:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Post next due item
@@ -27,6 +27,7 @@ jobs:
         run: python post.py
       - name: Save log
         run: |
+          [ -f posted.json ] || { echo "Nothing posted, no log to save."; exit 0; }
           git config user.name "ig-agent"
           git config user.email "ig-agent@users.noreply.github.com"
           git add posted.json
