@@ -76,16 +76,29 @@ def write_caption(row):
     return json.loads(out)["content"][0]["text"].strip()
 
 
-def publish(image_url, caption):
-    c = json.loads(http(f"{API}/{IG_USER_ID}/media", {"image_url": image_url, "caption": caption, "access_token": IG_TOKEN}))
-    cid = c["id"]
-    for _ in range(12):  # wait up to ~2 minutes for Instagram to process the image
+def wait_ready(cid, what):
+    for _ in range(12):  # wait up to ~2 minutes for Instagram to process the media
         s = json.loads(http(f"{API}/{cid}?fields=status_code&access_token={IG_TOKEN}"))
         if s.get("status_code") == "FINISHED":
-            break
+            return
         if s.get("status_code") == "ERROR":
-            sys.exit(f"Instagram could not process the image: {image_url}")
+            sys.exit(f"Instagram could not process: {what}")
         time.sleep(10)
+
+
+def publish(image_urls, caption):
+    """One image = normal post. 2-20 images = carousel (JPEG only; cropped to the first image's ratio)."""
+    if len(image_urls) == 1:
+        cid = json.loads(http(f"{API}/{IG_USER_ID}/media", {"image_url": image_urls[0], "caption": caption, "access_token": IG_TOKEN}))["id"]
+        wait_ready(cid, image_urls[0])
+    else:
+        children = []
+        for url in image_urls:
+            child = json.loads(http(f"{API}/{IG_USER_ID}/media", {"image_url": url, "is_carousel_item": "true", "access_token": IG_TOKEN}))["id"]
+            wait_ready(child, url)
+            children.append(child)
+        cid = json.loads(http(f"{API}/{IG_USER_ID}/media", {"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption, "access_token": IG_TOKEN}))["id"]
+        wait_ready(cid, "carousel")
     p = json.loads(http(f"{API}/{IG_USER_ID}/media_publish", {"creation_id": cid, "access_token": IG_TOKEN}))
     return p["id"]
 
@@ -108,9 +121,13 @@ def main():
         return
     when, key, row = sorted(due, key=lambda x: x[0])[0]  # one post per run
     caption = write_caption(row)
-    img = image_link(row["image"])
-    print(f"Posting '{row['topic']}' scheduled {when:%Y-%m-%d %H:%M}\nImage: {img}\n---\n{caption}\n---")
-    post_id = "dry-run" if DRY_RUN else publish(img, caption)
+    # several images (separated by | or new lines) = carousel
+    imgs = [image_link(v) for v in row["image"].replace("\n", "|").split("|") if v.strip()]
+    if len(imgs) > 20:
+        sys.exit(f"Too many images ({len(imgs)}) for '{row['topic']}': Instagram allows 20 per carousel.")
+    kind = "carousel" if len(imgs) > 1 else "post"
+    print(f"Posting {kind} '{row['topic']}' scheduled {when:%Y-%m-%d %H:%M}\nImages:\n" + "\n".join(imgs) + f"\n---\n{caption}\n---")
+    post_id = "dry-run" if DRY_RUN else publish(imgs, caption)
     posted.append({"key": key, "post_id": post_id, "posted_at": now.isoformat(timespec="minutes"), "caption": caption})
     json.dump(posted, open("posted.json", "w"), indent=2, ensure_ascii=False)
     print(f"Done. Instagram post id: {post_id}")
